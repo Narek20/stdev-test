@@ -1,14 +1,23 @@
-import cookieParser from "cookie-parser";
 import fs from "fs";
 import path from "path";
-import YAML from "yaml";
+
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import swaggerUi from "swagger-ui-express";
+import YAML from "yaml";
 
 import env from "./environment/env";
 import { errorMiddleware } from "./middlewares/error.middleware";
 import Router from "./middlewares/router.middleware";
+
+type JsonPrimitive = string | number | boolean | null;
+type JsonValue = JsonPrimitive;
+type JsonObject = Record<string, JsonValue>;
+
+function isJsonObject(v: unknown): v is JsonObject {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
 
 export function createApp() {
   const app = express();
@@ -30,10 +39,22 @@ export function createApp() {
 
   const openapiPath = path.join(__dirname, "docs", "openapi.yaml");
   const openapiYaml = fs.readFileSync(openapiPath, "utf8");
-  const openapiDoc = YAML.parse(openapiYaml);
+
+  const parsed: unknown = YAML.parse(openapiYaml);
+  if (!isJsonObject(parsed)) {
+    throw new Error("Invalid OpenAPI document: expected an object at root");
+  }
+  const openapiDoc: JsonObject = parsed;
 
   app.get("/api/openapi.json", (_req, res) => res.json(openapiDoc));
-  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapiDoc));
+
+  app.use(
+    "/api/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openapiDoc, {
+      swaggerOptions: { url: "/api/openapi.json" },
+    }),
+  );
 
   app.use("/api", Router);
 

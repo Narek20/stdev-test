@@ -1,8 +1,9 @@
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response } from "express";
 import { ZodError } from "zod";
+
 import type { HttpError } from "../types/http-error";
 
-export function errorMiddleware(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+export function errorMiddleware(err: unknown, _req: Request, res: Response) {
   if (err instanceof ZodError) {
     return res.status(400).json({
       message: "Validation error",
