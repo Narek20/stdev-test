@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: social_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d social_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Integration tests
+        env:
+          # dotenv/config will read this file
+          DOTENV_CONFIG_PATH: .env.test
+
+          # make sure env.test matches these
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_NAME: social_test
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+
+          NODE_ENV: test
+          PORT: 8081
+          JWT_ACCESS_SECRET: supersecret_supersecret_supersecret
+          JWT_ACCESS_EXPIRES_IN: 3600
+        run: npm run test:integration
+
+      - name: Build
+        run: npm run build

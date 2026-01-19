@@ -1,0 +1,284 @@
+openapi: 3.0.3
+info:
+  title: Social API
+  version: 1.0.0
+  description: API for register/login, user search, friend requests.
+
+servers:
+  - url: /api
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Friendships
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+
+    RegisterRequest:
+      type: object
+      required: [email, password, firstName, lastName, age]
+      properties:
+        email: { type: string, example: a@test.com }
+        password: { type: string, example: Password123! }
+        firstName: { type: string, example: Narek }
+        lastName: { type: string, example: Hovhannisyan }
+        age: { type: integer, example: 23 }
+
+    RegisterResponse:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        age: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, example: a@test.com }
+        password: { type: string, example: Password123! }
+
+    LoginResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            email: { type: string }
+            firstName: { type: string }
+            lastName: { type: string }
+            age: { type: integer }
+
+    UserPublic:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        age: { type: integer }
+
+    UserSearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserPublic"
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+
+    SendFriendRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId: { type: string, description: Target user id }
+
+    FriendshipRequestItem:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [PENDING, ACCEPTED, DECLINED] }
+        createdAt: { type: string }
+        requester:
+          $ref: "#/components/schemas/UserPublic"
+        addressee:
+          $ref: "#/components/schemas/UserPublic"
+
+    FriendsListItem:
+      type: object
+      properties:
+        friendshipId: { type: string }
+        since: { type: string }
+        user:
+          $ref: "#/components/schemas/UserPublic"
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+        "409":
+          description: Email exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /users/search:
+    get:
+      tags: [Users]
+      summary: Search users
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: firstName
+          schema: { type: string }
+        - in: query
+          name: lastName
+          schema: { type: string }
+        - in: query
+          name: age
+          schema: { type: integer }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSearchResponse" }
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /friendships/requests:
+    post:
+      tags: [Friendships]
+      summary: Send friend request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendFriendRequest" }
+      responses:
+        "201":
+          description: Created
+        "409":
+          description: Already friends / request exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /friendships/requests/incoming:
+    get:
+      tags: [Friendships]
+      summary: List incoming requests
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+  /friendships/requests/outgoing:
+    get:
+      tags: [Friendships]
+      summary: List outgoing requests
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+  /friendships/requests/{id}/accept:
+    post:
+      tags: [Friendships]
+      summary: Accept request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+        "409":
+          description: Not pending
+
+  /friendships/requests/{id}/decline:
+    post:
+      tags: [Friendships]
+      summary: Decline request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+        "409":
+          description: Not pending
+
+  /friendships:
+    get:
+      tags: [Friendships]
+      summary: List friends
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK

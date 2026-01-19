@@ -1,0 +1,6 @@
+dist
+dict
+node_modules
+coverage
+*.log
+.env
